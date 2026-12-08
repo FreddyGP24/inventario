@@ -1,1 +1,4 @@
 /config/conexion.php
+/tmp/
+/publicar/
+*.log

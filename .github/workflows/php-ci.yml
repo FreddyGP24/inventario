@@ -1,35 +1,90 @@
-name: pruebas automatizadas - inventario
+name: Pruebas y despliegue - Inventario
 
-on: 
+on:
   push:
   pull_request:
-    branches:
-    - main
+    branches: [main]
 
-
-permissions :
+permissions:
   contents: read
-
 
 jobs:
   pruebas:
     runs-on: ubuntu-latest
-
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root_pruebas
+          MYSQL_DATABASE: inventario_pruebas
+          MYSQL_USER: usuario_pruebas
+          MYSQL_PASSWORD: clave_pruebas
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: inventario_pruebas
+      DB_USER: usuario_pruebas
+      DB_PASSWORD: clave_pruebas
     steps:
-    - name: descargar codigo
-      uses: actions/checkout@v4
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Configurar PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring
+      - name: Verificar sintaxis
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+      - name: Crear tabla de pruebas
+        env:
+          MYSQL_PWD: ${{ env.DB_PASSWORD }}
+        run: mysql --protocol=TCP --host="$DB_HOST" --user="$DB_USER" "$DB_NAME" < test/estructura_pruebas.sql
+      - name: Pruebas unitarias
+        run: php test/test_validaciones.php
+      - name: Pruebas de observabilidad
+        run: php test/test_observabilidad.php
+      - name: Prueba de integración
+        run: php test/test_integracion_productos.php
 
-    - name: configurar php
-      uses: shivamathur/setup-php@v2
-      with: 
-        php-version: '8.2'
-
-    - name: verificar sintaxis
-      run:
-        php -1 src/validaciones.php
-        php -1 tests/test_validaciones.php
-
-    - name: ejecutar pruebas
-      run: php tests/test_validaciones.php
-
-
+  despliegue:
+    name: Publicar en InfinityFree
+    needs: pruebas
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: despliegue-infinityfree
+      cancel-in-progress: false
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Comprobar configuración FTP
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          test -n "$FTP_SERVER" || { echo 'Falta FTP_SERVER'; exit 1; }
+          test -n "$FTP_USERNAME" || { echo 'Falta FTP_USERNAME'; exit 1; }
+          test -n "$FTP_PASSWORD" || { echo 'Falta FTP_PASSWORD'; exit 1; }
+      - name: Preparar archivos públicos
+        run: |
+          mkdir -p publicar
+          cp index.php guardar.php actualizar.php editar.php eliminar.php publicar/
+          cp -r css src publicar/
+      - name: Subir archivos
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./publicar/
+          server-dir: ${{ vars.FTP_SERVER_DIR || '/htdocs/' }}
+          dangerous-clean-slate: false

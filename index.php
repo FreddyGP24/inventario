@@ -40,7 +40,7 @@ $estado = $_GET['estado'] ?? '';
             <h1>INVENTARIO</h1>
 
             <p>
-                Registro y consulta de productos
+                Registro y consulta de productos con seguimiento de solicitudes
             </p>
         </div>
     </header>
@@ -65,15 +65,15 @@ $estado = $_GET['estado'] ?? '';
                 </div>
             <?php endif; ?>
 
-            <?php if ($estado === 'nombre_corto'): ?>
+            <?php if ($estado === 'nombre_invalido'): ?>
                 <div class="mensaje error">
-                    El nombre debe tener mínimo 3 caracteres.
+                    El nombre debe tener entre 3 y 50 caracteres.
                 </div>
             <?php endif; ?>
 
             <?php if ($estado === 'cantidad_invalida'): ?>
                 <div class="mensaje error">
-                    La cantidad debe ser un número.
+                    La cantidad debe ser un número entero mayor o igual a cero.
                 </div>
             <?php endif; ?>
 
@@ -106,7 +106,7 @@ $estado = $_GET['estado'] ?? '';
                         id="nombre"
                         name="nombre"
                         minlength="3"
-                        maxlength="100"
+                        maxlength="50"
                         placeholder="Ejemplo: Café"
                         required>
                 </div>
@@ -120,7 +120,7 @@ $estado = $_GET['estado'] ?? '';
                         type="number"
                         id="cantidad"
                         name="cantidad"
-                        min="1"
+                        min="0"
                         placeholder="Ejemplo: 10"
                         required>
                 </div>
