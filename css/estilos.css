@@ -1,6 +1,6 @@
 :root {
     --azul-oscuro: #632808;
-    --azul-principal: #555;
+    --azul-principal: #1457a6;
     --azul-claro: #eaf4ff;
     --turquesa: #13a8b5;
     --blanco: #ffffff;
@@ -362,7 +362,7 @@ footer {
 
 /* Estado de inventario: cantidad suficiente */
 .estado.disponible {
-    background-color: #198754;
+    background-color: #1640c9;
     color: white;
 }
 
