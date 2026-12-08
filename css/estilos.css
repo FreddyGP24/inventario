@@ -148,7 +148,7 @@ body {
 
 .correcto {
     background: var(--verde-claro);
-    color: var(--verde);
+    color: var(--rojo);
 }
 
 .error {
