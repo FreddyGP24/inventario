@@ -1,0 +1,98 @@
+name: Pruebas automatizadas - Inventario
+
+on:
+  push:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root_pruebas
+          MYSQL_DATABASE: inventariopruebas
+          MYSQL_USER: usuario_pruebas
+          MYSQL_PASSWORD: clave_pruebas
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: inventariopruebas
+      DB_USER: usuario_pruebas
+      DB_PASSWORD: clave_pruebas
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql
+
+      - name: Verificar sintaxis
+        run: |
+          php -l src/validaciones.php
+          php -l test/test_validaciones.php
+          php -l test/conexion_pruebas.php
+          php -l test/test_integracion_productos.php
+
+      - name: Crear tabla de pruebas
+        env:
+          MYSQL_PWD: ${{ env.DB_PASSWORD }}
+        run: |
+          mysql --protocol=TCP \
+            --host="$DB_HOST" \
+            --user="$DB_USER" \
+            "$DB_NAME" < test/estructura_pruebas.sql
+
+      - name: Ejecutar pruebas unitarias
+        run: php test/test_validaciones.php
+
+      - name: Ejecutar prueba de integración
+        run: php test/test_integracion_productos.php
+
+  despliegue:
+    name: Publicar en InfinityFree
+    needs: pruebas
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: despliegue-infinityfree
+      cancel-in-progress: false
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Preparar archivos para publicar
+        run: |
+          mkdir -p publicar/css publicar/src
+          cp index.php guardar.php actualizar.php publicar/
+          cp css/estilos.css publicar/css/
+          cp src/validaciones.php publicar/src/
+
+      - name: Subir a InfinityFree
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./publicar/
+          server-dir: /htdocs/
+          dangerous-clean-slate: false
