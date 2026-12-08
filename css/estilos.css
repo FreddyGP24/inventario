@@ -1,5 +1,5 @@
 :root {
-    --azul-oscuro: #632808;
+    --azul-oscuro: #082b63;
     --azul-principal: #1457a6;
     --azul-claro: #eaf4ff;
     --turquesa: #13a8b5;
@@ -9,7 +9,7 @@
     --borde: #d9e3ef;
     --verde: #18794e;
     --verde-claro: #def7e8;
-    --rojo: #b42318;
+    --rojo: #ff8d85;
     --rojo-claro: #fee4e2;
     --sombra: 0 12px 30px rgba(8, 43, 99, 0.12);
 }
@@ -148,7 +148,7 @@ body {
 
 .correcto {
     background: var(--verde-claro);
-    color: var(--rojo);
+    color: var(--verde);
 }
 
 .error {
@@ -362,7 +362,7 @@ footer {
 
 /* Estado de inventario: cantidad suficiente */
 .estado.disponible {
-    background-color: #1640c9;
+    background-color: #198754;
     color: white;
 }
 
