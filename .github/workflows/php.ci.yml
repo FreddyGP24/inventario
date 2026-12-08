@@ -66,3 +66,33 @@ jobs:
 
       - name: Ejecutar prueba de integración
         run: php test/test_integracion_productos.php
+
+  despliegue:
+    name: Publicar en InfinityFree
+    needs: pruebas
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: despliegue-infinityfree
+      cancel-in-progress: false
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Preparar archivos para publicar
+        run: |
+          mkdir -p publicar/css publicar/src
+          cp index.php guardar.php actualizar.php publicar/
+          cp css/estilos.css publicar/css/
+          cp src/validaciones.php publicar/src/
+
+      - name: Subir a InfinityFree
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./publicar/
+          server-dir: /htdocs/
+          dangerous-clean-slate: false
