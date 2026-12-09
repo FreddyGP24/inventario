@@ -1,0 +1,27 @@
+name: Pruebas unitarias
+
+on:
+  workflow_call:
+
+jobs:
+  php:
+    name: Sintaxis, validaciones y observabilidad
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring
+      - name: Verificar sintaxis PHP
+        run: git ls-files -z -- '*.php' | xargs -0 -r -n1 php -l
+      - name: Ejecutar pruebas de validación
+        run: php test/test_validaciones.php
+      - name: Ejecutar pruebas de observabilidad
+        run: php test/test_observabilidad.php

@@ -1,0 +1,109 @@
+name: Pruebas de despliegue y publicación
+
+on:
+  workflow_call:
+    secrets:
+      FTP_SERVER:
+        required: false
+      FTP_USERNAME:
+        required: false
+      FTP_PASSWORD:
+        required: false
+
+jobs:
+  paquete:
+    name: Verificar paquete para InfinityFree
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: despliegue-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: false
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+          MARIADB_DATABASE: inventario_pruebas
+          MARIADB_USER: usuario_pruebas
+          MARIADB_PASSWORD: clave_pruebas
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: inventario_pruebas
+      DB_USER: usuario_pruebas
+      DB_PASSWORD: clave_pruebas
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring
+      - name: Preparar archivos públicos
+        run: |
+          mkdir publicar
+          cp index.php guardar.php actualizar.php editar.php eliminar.php publicar/
+          cp -r css src publicar/
+      - name: Preparar base temporal para las pruebas HTTP
+        env:
+          MYSQL_PWD: ${{ env.DB_PASSWORD }}
+        run: |
+          mysql --protocol=TCP --host="$DB_HOST" --user="$DB_USER" "$DB_NAME" < test/estructura_pruebas.sql
+          # El esquema de pruebas también debe soportar la pantalla con precios.
+          mysql --protocol=TCP --host="$DB_HOST" --user="$DB_USER" "$DB_NAME" \
+            -e 'ALTER TABLE productos ADD COLUMN IF NOT EXISTS precio DECIMAL(10,2) NOT NULL DEFAULT 0.00'
+      - name: Probar el paquete por HTTP
+        run: |
+          sitio=$(mktemp -d "$RUNNER_TEMP/inventario.XXXXXX")
+          cp -r publicar/. "$sitio/"
+          mkdir "$sitio/config"
+          cp test/conexion_prueba.php "$sitio/config/conexion.php"
+
+          base_url=http://127.0.0.1:8080
+          INVENTARIO_LOG_DIR="$RUNNER_TEMP/inventario-logs" \
+            php -S 127.0.0.1:8080 -t "$sitio" > "$RUNNER_TEMP/inventario-php.log" 2>&1 &
+          servidor=$!
+          trap 'kill "$servidor" 2>/dev/null || true; cat "$RUNNER_TEMP/inventario-php.log"' EXIT
+
+          curl --fail --silent --show-error --max-time 5 --retry 10 --retry-delay 1 \
+            --retry-connrefused "$base_url/index.php" -o "$RUNNER_TEMP/inventario-index.html"
+          grep -qi '<title>inventario' "$RUNNER_TEMP/inventario-index.html"
+          curl --fail --silent --show-error --max-time 5 "$base_url/css/estilos.css" -o /dev/null
+
+          estado=$(curl --fail --silent --show-error --max-time 5 \
+            --data-urlencode 'nombre=Producto prueba CI' --data 'cantidad=5&precio=19.90' \
+            --dump-header "$RUNNER_TEMP/inventario-headers.txt" --output /dev/null \
+            --write-out '%{http_code}' "$base_url/guardar.php")
+          test "$estado" = 302
+          tr -d '\r' < "$RUNNER_TEMP/inventario-headers.txt" | grep -Fix 'Location: index.php?estado=guardado'
+          curl --fail --silent --show-error --max-time 5 "$base_url/index.php" -o "$RUNNER_TEMP/inventario-index.html"
+          grep -qF 'Producto prueba CI' "$RUNNER_TEMP/inventario-index.html"
+      - name: Comprobar configuración FTP
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          test -n "$FTP_SERVER" || { echo 'Falta FTP_SERVER'; exit 1; }
+          test -n "$FTP_USERNAME" || { echo 'Falta FTP_USERNAME'; exit 1; }
+          test -n "$FTP_PASSWORD" || { echo 'Falta FTP_PASSWORD'; exit 1; }
+      - name: Publicar en InfinityFree
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./publicar/
+          server-dir: ${{ vars.FTP_SERVER_DIR || '/htdocs/' }}
+          dangerous-clean-slate: false
