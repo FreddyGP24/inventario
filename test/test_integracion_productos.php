@@ -2,8 +2,8 @@
 $conexion = null;
 $codigoSalida = 0;
 try {
-    require __DIR__ . '/conexion_pruebas.php';
-    echo "Conectado: Se conectó a la base bd_inventario_test." . PHP_EOL;
+    require __DIR__ . '/conexion_prueba.php';
+    echo "Conectado: Se conectó a la base inventarioPruebas." . PHP_EOL;
     $conexion->beginTransaction();
     $nombre = 'Prueba';
     $cantidad = 5;

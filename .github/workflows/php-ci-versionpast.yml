@@ -1,0 +1,18 @@
+# Conservado como referencia histórica; se ejecuta solo de forma manual.
+name: Pruebas de validación (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring
+      - run: php -l src/validaciones.php
+      - run: php -l test/test_validaciones.php
+      - run: php test/test_validaciones.php

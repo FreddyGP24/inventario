@@ -2,56 +2,132 @@
 
 require_once __DIR__ . '/../src/validaciones.php';
 
-
-
 $casos = [
-    ["Nombre valido = Teclado","Teclado",true],
-    ["Nombre valido = Vacío","",false],
-    ["Nombre valido = con espacios","     ",false],
-    ["Nombre valido = Mouse","Mouse",true]
+    [
+        'Nombre válido',
+        'validarNombreProducto',
+        'Teclado',
+        true
+    ],
+    [
+        'Nombre vacío',
+        'validarNombreProducto',
+        '',
+        false
+    ],
+    [
+        'Nombre con espacios',
+        'validarNombreProducto',
+        '   ',
+        false
+    ],
+    [
+        'Nombre demasiado largo',
+        'validarNombreProducto',
+        str_repeat('a', 51),
+        false
+    ],
+    [
+        'Cantidad positiva',
+        'validarCantidadProducto',
+        '5',
+        true
+    ],
+    [
+        'Cantidad cero',
+        'validarCantidadProducto',
+        '0',
+        true
+    ],
+    [
+        'Cantidad negativa',
+        'validarCantidadProducto',
+        '-1',
+        false
+    ],
+    [
+        'Cantidad con decimales',
+        'validarCantidadProducto',
+        '1.5',
+        false
+    ],
+    [
+        'Precio con dos decimales',
+        'validarPrecioProducto',
+        '19.90',
+        true
+    ],
+    [
+        'Precio cero',
+        'validarPrecioProducto',
+        '0',
+        true
+    ],
+    [
+        'Precio máximo permitido',
+        'validarPrecioProducto',
+        '99999999.99',
+        true
+    ],
+    [
+        'Precio negativo',
+        'validarPrecioProducto',
+        '-1',
+        false
+    ],
+    [
+        'Precio con tres decimales',
+        'validarPrecioProducto',
+        '12.345',
+        false
+    ],
+    [
+        'Precio con letras',
+        'validarPrecioProducto',
+        'abc',
+        false
+    ],
+    [
+        'Precio vacío',
+        'validarPrecioProducto',
+        '',
+        false
+    ],
+    [
+        'Precio fuera de rango',
+        'validarPrecioProducto',
+        '100000000.00',
+        false
+    ]
 ];
 
-$casos2 = [
-    ["Cantidad valida = 3","3",true],
-    ["Cantidad valida = 0","0",false],
-    ["Cantidad valida = -1","-1",false],
-    ["Cantidad valida = 3.5","3.5",false]
-];
-
-
-$correctas =0;
+$correctas = 0;
 $fallidas = 0;
 
-foreach ($casos as [$descripcion, $entrada, $esperado]) {
-    $obtenido = validarNombreProducto($entrada);
+foreach ($casos as [$descripcion, $funcion, $entrada, $esperado]) {
+    $obtenido = $funcion($entrada);
+
     if ($obtenido === $esperado) {
-        echo " - descripcion\n";
-    $correctas++;
+        echo "OK: $descripcion" . PHP_EOL;
+        $correctas++;
     } else {
+        echo "FAIL: $descripcion" . PHP_EOL;
 
-    echo "FAIL - $descripcion\n";
-    echo " Esperando: " .var_export($esperando, true) . "\n";
-    echo " Obtenido: " .var_export($obtenido, true) . "\n";
-    $fallidas++;
+        echo 'Esperado: '
+            . var_export($esperado, true)
+            . PHP_EOL;
+
+        echo 'Obtenido: '
+            . var_export($obtenido, true)
+            . PHP_EOL;
+
+        $fallidas++;
     }
 }
 
-foreach ($casos2 as [$descripcion2, $entrada2, $esperado2]) {
-    $obtenido2 = validarCantidadProducto($entrada2);
-    if ($obtenido2 === $esperado2) {
-        echo " - descripcion\n"; 
-    $correctas++;
-    } else {
+echo PHP_EOL;
+echo 'Total: ' . count($casos) . PHP_EOL;
+echo "Correctas: $correctas" . PHP_EOL;
+echo "Fallidas: $fallidas" . PHP_EOL;
 
-    echo "FAIL - $descripcion2\n";
-    echo " Esperando: " .var_export($esperando2, true) . "\n";
-    echo " Obtenido: " .var_export($obtenido2, true) . "\n";
-    $fallidas++;
-    }
-}
-
-echo "\n --- RESUMEN ---\n";
-$total= count($casos) + count($casos2);
-echo "Total ".$total."\n";
-echo "Correctas: $correctas\n";
-echo "Fallidas: $fallidas\n";
+exit($fallidas > 0 ? 1 : 0);
